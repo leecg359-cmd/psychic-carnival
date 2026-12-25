@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ko"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>생활 증빙함</title>
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body{margin:0;background:#f1f5f9;color:#0f172a}
+header{background:#0f172a;color:#fff;padding:14px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}
+main{max-width:640px;margin:auto;padding:12px 12px 96px}
+button,.btn{border:1px solid #cbd5e1;background:#fff;color:#0f172a;border-radius:9px;padding:9px 11px;font-size:13px;font-weight:700;cursor:pointer}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.on{background:#0d9488;color:#fff;border-color:#0d9488}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;background:#fff;border-radius:12px;padding:6px;margin-bottom:10px;text-align:center;font-size:12px}
+.cal button{border:0;min-height:44px;padding:2px}
+.cal button.on{background:#0d9488}
+.cal small{display:block;color:#0d9488;font-size:11px}.cal .on small{color:#fff}
+input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;background:#fff}
+.item{display:flex;gap:10px;background:#fff;border-radius:12px;padding:10px;margin-bottom:8px}
+.item img,.pdf{width:64px;height:64px;object-fit:cover;border-radius:8px;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.item div.t{flex:1;min-width:0;font-size:13px;word-break:break-all}
+.bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;background:#fff}
+.bar label{flex:1;text-align:center;padding:14px;background:#0f172a;color:#fff}
+dialog{width:92%;max-width:420px;border:0;border-radius:14px;padding:16px}
+dialog input,dialog select{margin-bottom:8px}
+.file{position:absolute;opacity:0;width:1px;height:1px}
+.btn-sm{padding:7px 9px}
+    .modal-preview { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.94); z-index: 50; justify-content: center; align-items: center; flex-direction: column; padding: 12px; }
+    .zoom-stage {
+      position: relative;
+      width: 100%;
+      max-width: 620px;
+      height: 68vh;
+      overflow: hidden;
+      border-radius: 12px;
+      background: #020617;
+      border: 1px solid #334155;
+      touch-action: none;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .zoom-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      transform-origin: center center;
+      transition: transform 0.08s ease-out;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .zoom-controls {
+      margin-top: 10px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .zoom-badge {
+      color: #f8fafc;
+      background: #1e293b;
+      border: 1px solid #475569;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      min-width: 62px;
+      text-align: center;
+    }
+    .modal-caption { color: #e2e8f0; font-size: 12px; margin-top: 8px; text-align: center; max-width: 620px; }
+    .modal-preview-bar { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+</style></head><body>
+<header><h1>생활 증빙함</h1><button onclick="exportCSV()">이 달 엑셀(CSV) 저장</button></header>
+<main>
+<div class="row"><button onclick="move(-1)">이전 달</button><b id="month" style="flex:1;text-align:center"></b><button onclick="move(1)">다음 달</button></div>
+<div class="cal" id="cal"></div>
+<div class="row" id="chips"></div>
+<div class="row"><input id="search" placeholder="상호, 이름, 메모 검색" oninput="render()"></div>
+<div class="row" id="sum"></div>
+<div id="list"></div>
+</main>
+<div class="bar"><label class="btn" onclick="$('chooser').showModal()">사진 찍기</label><label class="btn" for="pick">스캔 문서 가져오기</label></div>
+<input class="file" type="file" id="cam" accept="image/*" capture="environment" onchange="picked(this)">
+<input class="file" type="file" id="pick" accept="image/*,application/pdf" multiple onchange="picked(this)">
+<dialog id="chooser" onclick="setTimeout(()=>this.close(),300)">
+<p>어떤 앱으로 찍을까요?</p>
+<div class="row"><label class="btn" for="cam">기본 카메라</label><a class="btn" href="https://play.google.com/store/apps/details?id=com.intsig.camscanner" target="_blank" rel="noopener" style="text-decoration:none">캠스캐너</a><a class="btn" href="https://play.google.com/store/apps/details?id=com.cambyte.okenscan" target="_blank" rel="noopener" style="text-decoration:none">OKEN Scanner</a><button>닫기</button></div>
+<p style="font-size:12px">스캐너 앱은 스토어 화면에서 '열기'를 누르고, 스캔 후 공유 &gt; 증빙함을 선택하세요.</p>
+</dialog>
+<dialog id="form">
+<p id="fname"></p>
+<button class="on" style="width:100%;margin-bottom:4px" onclick="sendOut()">캠스캐너·OKEN 등으로 공유</button>
+<p style="font-size:12px">스캔본을 증빙함으로 다시 공유했다면 이 창은 '취소'하세요.</p>
+<select id="type"></select>
+<input id="date" type="date">
+<input id="vendor" placeholder="상호 / 이름 (명함은 회사와 이름)">
+<input id="amount" inputmode="numeric" placeholder="금액 (원)">
+<input id="memo" placeholder="메모 (전화번호, 품목 등)">
+<label class="row"><input type="checkbox" id="keep" style="width:auto">폰 다운로드 폴더에도 저장</label>
+<div class="row"><button class="on" onclick="save()">저장하기</button><button onclick="skip()">취소</button></div>
+</dialog>
+<div class="modal-preview" id="previewModal">
+<div class="zoom-stage" id="zoomStage"><img id="previewImg" alt="문서"></div>
+<div class="zoom-controls"><button onclick="zoomOut()">축소</button><span class="zoom-badge" id="zoomPercent">100%</span><button onclick="zoomIn()">확대</button><button onclick="$('previewModal').style.display='none'">닫기</button></div>
+</div>
+<script>
+const TYPES=['영수증','명함','거래명세서','세금계산서','기타'];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let db,all=[],view=new Date(),day='',type='',queue=[],urls=[];
+view.setDate(1);
+    let zoomScale = 1;
+    const MIN_ZOOM = 1;
+    const MAX_ZOOM = 5;
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+
+    function applyTransform() {
+      const img = document.getElementById('previewImg');
+      if (!img) return;
+      img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+      document.getElementById('zoomPercent').textContent = `${Math.round(zoomScale * 100)}%`;
+    }
+
+    function resetZoom() {
+      zoomScale = 1;
+      panX = 0;
+      panY = 0;
+      applyTransform();
+    }
+
+    function zoomIn() {
+      zoomScale = Math.min(MAX_ZOOM, Number((zoomScale + 0.5).toFixed(2)));
+      applyTransform();
+    }
+
+    function zoomOut() {
+      zoomScale = Math.max(MIN_ZOOM, Number((zoomScale - 0.5).toFixed(2)));
+      if (zoomScale === 1) {
+        panX = 0;
+        panY = 0;
+      }
+      applyTransform();
+    }
+
+    function setupZoomGestures() {
+      const stage = document.getElementById('zoomStage');
+
+      stage.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        if (e.deltaY < 0) zoomIn();
+        else zoomOut();
+      }, { passive: false });
+
+      stage.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          pinchStartDist = Math.hypot(dx, dy);
+          pinchStartScale = zoomScale;
+          isDragging = false;
+        } else if (e.touches.length === 1 && zoomScale > 1) {
+          isDragging = true;
+          dragStartX = e.touches[0].clientX - panX;
+          dragStartY = e.touches[0].clientY - panY;
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const nextScale = pinchStartScale * (dist / pinchStartDist);
+          zoomScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(nextScale.toFixed(2))));
+          if (zoomScale === 1) { panX = 0; panY = 0; }
+          applyTransform();
+        } else if (e.touches.length === 1 && isDragging && zoomScale > 1) {
+          e.preventDefault();
+          panX = e.touches[0].clientX - dragStartX;
+          panY = e.touches[0].clientY - dragStartY;
+          applyTransform();
+        }
+      }, { passive: false });
+
+      stage.addEventListener('touchend', (e) => {
+        if (e.touches.length < 2) pinchStartDist = 0;
+        if (e.touches.length === 0) isDragging = false;
+      });
+
+      stage.addEventListener('mousedown', (e) => {
+        if (zoomScale <= 1) return;
+        isDragging = true;
+        dragStartX = e.clientX - panX;
+        dragStartY = e.clientY - panY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging || zoomScale <= 1) return;
+        panX = e.clientX - dragStartX;
+        panY = e.clientY - dragStartY;
+        applyTransform();
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+      });
+
+      let lastTap = 0;
+      stage.addEventListener('click', () => {
+        const now = Date.now();
+        if (now - lastTap < 280) {
+          if (zoomScale > 1) resetZoom();
+          else { zoomScale = 2.5; applyTransform(); }
+        }
+        lastTap = now;
+      });
+    }
+
+
+const wrap=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const store=(mode,name='receipts_thumb')=>db.transaction(name,mode).objectStore(name);
+async function init(){
+  const req=indexedDB.open('JoyfoodReceiptsLiteDB',1);
+  req.onupgradeneeded=()=>{for(const [n,k] of [['receipts_thumb','id'],['latest_medium','key']])if(!req.result.objectStoreNames.contains(n))req.result.createObjectStore(n,{keyPath:k})};
+  db=await wrap(req);
+  $('type').innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
+  setupZoomGestures();
+  await load();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  await takeShared();
+}
+async function load(){all=(await wrap(store('readonly').getAll())).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);render()}
+async function takeShared(){
+  if(!('caches' in window))return;
+  const c=await caches.open('shared-inbox');
+  for(const k of await c.keys()){
+    const r=await c.match(k),b=await r.blob();
+    queue.push({file:new File([b],decodeURIComponent(r.headers.get('x-name')),{type:b.type}),key:k});
+  }
+  next();
+}
+function move(n){view.setMonth(view.getMonth()+n);day='';render()}
+function shown(){
+  const m=ymd(view).slice(0,7),q=$('search').value.trim();
+  return all.filter(x=>(q||(day?x.date===day:x.date.startsWith(m)))&&(!type||(x.type||'영수증')===type)&&(!q||`${x.vendor} ${x.memo}`.includes(q)));
+}
+function render(){
+  const y=view.getFullYear(),m=view.getMonth();
+  $('month').textContent=`${y}년 ${m+1}월`;
+  let h=[...'일월화수목금토'].map(d=>`<span>${d}</span>`).join('')+'<span></span>'.repeat(view.getDay());
+  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+    const k=ymd(new Date(y,m,d)),n=all.filter(x=>x.date===k).length;
+    h+=`<button class="${k===day?'on':''}" onclick="day=day==='${k}'?'':'${k}';render()">${d}<small>${n?n+'건':'&nbsp;'}</small></button>`;
+  }
+  $('cal').innerHTML=h;
+  $('chips').innerHTML=['',...TYPES].map(t=>`<button class="${t===type?'on':''}" onclick="type='${t}';render()">${t||'전체'}</button>`).join('');
+  const list=shown();
+  $('sum').textContent=`${$('search').value.trim()?'전체 검색':day||(m+1)+'월'} ${list.length}건, 입력 금액 합계 ${list.reduce((s,x)=>s+(x.amount||0),0).toLocaleString()}원`;
+  urls.forEach(URL.revokeObjectURL);urls=[];
+  $('list').innerHTML=list.map(x=>{
+    let t='<span class="pdf">PDF</span>';
+    if(x.thumbBlob){const u=URL.createObjectURL(x.thumbBlob);urls.push(u);t=`<img src="${u}" alt="" onclick="openDoc(${x.id})">`}
+    return `<div class="item">${t}<div class="t"><b>${esc(x.vendor)||'이름 없음'}</b><br>${x.date}, ${x.type||'영수증'}${x.amount?', '+x.amount.toLocaleString()+'원':''}<br>${esc(x.memo)}<div class="row"><button onclick="openDoc(${x.id})">보기</button><button onclick="share(${x.id})">공유</button><button onclick="del(${x.id})">삭제</button></div></div></div>`;
+  }).join('')||'<p>자료가 없습니다. 캠스캐너에서 공유하거나 아래 버튼으로 추가하세요.</p>';
+}
+function picked(el){for(const file of el.files){
+    if(file.type.startsWith('image/')||file.type==='application/pdf')queue.push({file});else alert('사진이나 PDF만 저장할 수 있습니다.');
+  }el.value='';next()}
+function guessDate(name){
+  let a=name.match(/(20\d\d)[-._]?(\d\d)[-._]?(\d\d)/),b=name.match(/(\d\d)-(\d\d)-(20\d\d)/);
+  const s=a?`${a[1]}-${a[2]}-${a[3]}`:b?`${b[3]}-${b[1]}-${b[2]}`:'';
+  return s&&!isNaN(Date.parse(s))?s:day||ymd(new Date());
+}
+function next(){
+  if($('form').open||!queue.length)return;
+  const f=queue[0].file;
+  $('fname').textContent=f.name;$('date').value=guessDate(f.name);
+  ['vendor','amount','memo'].forEach(i=>$(i).value='');
+  $('form').showModal();
+}
+async function skip(){
+  const q=queue.shift();
+  if(q&&q.key)await(await caches.open('shared-inbox')).delete(q.key);
+  $('form').close();next();
+}
+function shrink(img,max){
+  const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');
+  c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));
+}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function sendOut(){
+  const files=[queue[0].file];
+  if(!navigator.canShare||!navigator.canShare({files}))return alert('이 브라우저에서는 파일 공유가 지원되지 않습니다.');
+  navigator.share({files}).catch(e=>{if(e.name!=='AbortError')alert('공유하지 못했습니다: '+e.message)});
+}
+let busy=false;
+async function save(){
+  if(busy)return;busy=true;
+  try{
+    const f=queue[0].file,pdf=f.type==='application/pdf';
+    const rec={id:Date.now(),type:$('type').value,date:$('date').value||ymd(new Date()),vendor:$('vendor').value.trim(),amount:Number($('amount').value.replace(/\D/g,'')),memo:$('memo').value.trim()};
+    rec.fileName=`${rec.date}_${rec.type}_${rec.vendor.replace(/[\\/:*?"<>|]/g,'_')||rec.id}.${pdf?'pdf':'jpg'}`;
+    if(pdf)rec.docBlob=f;else{const img=await createImageBitmap(f);rec.thumbBlob=await shrink(img,280);rec.docBlob=await shrink(img,2000)}
+    await wrap(store('readwrite').put(rec));
+    if($('keep').checked)download(f,rec.fileName);
+    view=new Date(rec.date+'T00:00');view.setDate(1);day=rec.date;type='';$('search').value='';
+    await skip();await load();
+  }catch(e){alert('저장하지 못했습니다: '+e.message)}
+  busy=false;
+}
+async function blobOf(x){
+  if(x.docBlob)return x.docBlob;
+  const l=await wrap(store('readonly','latest_medium').get('SINGLE_SLOT'));
+  return l&&l.id===x.id?l.blob:x.thumbBlob;
+}
+async function openDoc(id){
+  const x=all.find(r=>r.id===id),b=await blobOf(x);
+  if(b.type==='application/pdf')return download(b,x.fileName);
+  $('previewImg').src=URL.createObjectURL(b);resetZoom();$('previewModal').style.display='flex';
+}
+async function share(id){
+  const x=all.find(r=>r.id===id),b=await blobOf(x),files=[new File([b],x.fileName,{type:b.type})];
+  if(navigator.canShare&&navigator.canShare({files}))navigator.share({files}).catch(()=>{});else download(b,x.fileName);
+}
+async function del(id){if(confirm('이 자료를 앱에서 삭제할까요?')){await wrap(store('readwrite').delete(id));await load()}}
+function exportCSV(){
+  const m=ymd(view).slice(0,7),cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};
+  const rows=[['날짜','종류','상호/이름','금액','메모','파일명'],...all.filter(x=>x.date.startsWith(m)).map(x=>[x.date,x.type||'영수증',x.vendor,x.amount||'',x.memo,x.fileName])];
+  download(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv'}),`증빙대장_${m}.csv`);
+}
+init().catch(e=>alert('앱을 시작하지 못했습니다: '+e.message));
+</script></body></html>
